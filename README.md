@@ -17,6 +17,14 @@ Download the `.apk` from the release assets and open it on your device.
 - **History** stores past calculations so you can review, copy, or reuse results.
 - **Appearance** includes light and dark modes, system colors, and curated palettes.
 
+## Screenshots
+
+Captured on the Android emulator.
+
+| Calculator | Unit converter | History | Settings |
+| --- | --- | --- | --- |
+| ![Calculator keypad and display](graphics/screenshots/calculator.png) | ![Unit converter](graphics/screenshots/converter.png) | ![Calculation history](graphics/screenshots/history.png) | ![Appearance and settings](graphics/screenshots/settings.png) |
+
 ## Upstream and license
 
 The original app is maintained by Fossify. Calculator Expressive is licensed under GPL-3.0. [Fossify Calculator source](https://github.com/FossifyOrg/Calculator) · [License](LICENSE)
