@@ -151,4 +151,17 @@
         Haven't found some strings? There's more at
         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res
     -->
+
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_color_palette">Color palette</string>
+    <string name="appearance_follow_system">Follow system</string>
+    <string name="appearance_palette_indigo">Indigo</string>
+    <string name="appearance_palette_teal">Teal</string>
+    <string name="appearance_palette_violet">Violet</string>
+    <string name="appearance_palette_plum">Plum</string>
+    <string name="about_description">A Material 3 Expressive redesign of Fossify Calculator by ch7amada.</string>
+    <string name="about_source">Source code on GitHub</string>
+    <string name="about_releases">GitHub releases</string>
+    <string name="about_upstream">Original Fossify Calculator project</string>
+    <string name="about_license">GNU General Public License v3.0</string>
 </resources>

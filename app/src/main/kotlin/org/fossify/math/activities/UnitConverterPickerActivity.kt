@@ -17,7 +17,7 @@ class UnitConverterPickerActivity : SimpleActivity() {
         enableEdgeToEdgeSimple()
 
         setContent {
-            CalculatorExpressiveTheme {
+            CalculatorExpressiveTheme(window = window) {
                 UnitConverterPickerScreen(
                     converters = Converter.ALL,
                     onNavigateBack = ::finish,

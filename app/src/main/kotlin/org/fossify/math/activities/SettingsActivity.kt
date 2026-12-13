@@ -1,89 +1,79 @@
 package org.fossify.math.activities
 
-import android.annotation.SuppressLint
-import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.fossify.commons.activities.CustomizationActivity
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.fossify.commons.compose.extensions.enableEdgeToEdgeSimple
-import org.fossify.commons.compose.theme.getAppIconIds
-import org.fossify.commons.compose.theme.getAppLauncherName
-import org.fossify.commons.helpers.APP_ICON_IDS
-import org.fossify.commons.helpers.APP_LAUNCHER_NAME
-import org.fossify.commons.helpers.IS_CUSTOMIZING_COLORS
+import org.fossify.commons.extensions.hasThankYouUnlock
+import org.fossify.commons.extensions.launchPurchaseThankYouIntent
 import org.fossify.commons.helpers.isTiramisuPlus
+import org.fossify.math.compose.CalculatorSettingsState
 import org.fossify.math.compose.SettingsScreen
 import org.fossify.math.compose.theme.CalculatorExpressiveTheme
 import org.fossify.math.extensions.config
 import org.fossify.math.extensions.launchChangeAppLanguageIntent
 import java.util.Locale
 import kotlin.system.exitProcess
+import org.fossify.commons.R as CommonsR
 
-class SettingsActivity : AppCompatActivity() {
+class SettingsActivity : SimpleActivity() {
+    private var settings by mutableStateOf<CalculatorSettingsState?>(null)
 
-    private val preferences by lazy { config }
-
-    @SuppressLint("NewApi")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdgeSimple()
+        refreshSettings()
         setContent {
-            CalculatorExpressiveTheme {
-                val preventPhoneFromSleeping by preferences.preventPhoneFromSleepingFlow
-                    .collectAsStateWithLifecycle(preferences.preventPhoneFromSleeping)
-                val vibrateOnButtonPressFlow by preferences.vibrateOnButtonPressFlow
-                    .collectAsStateWithLifecycle(preferences.vibrateOnButtonPress)
-                val wasUseEnglishToggledFlow by preferences.wasUseEnglishToggledFlow
-                    .collectAsStateWithLifecycle(preferences.wasUseEnglishToggled)
-                val useEnglishFlow by preferences.useEnglishFlow
-                    .collectAsStateWithLifecycle(preferences.useEnglish)
-                val showCheckmarksOnSwitches by config.showCheckmarksOnSwitchesFlow
-                    .collectAsStateWithLifecycle(initialValue = config.showCheckmarksOnSwitches)
-                val isUseEnglishEnabled by remember(wasUseEnglishToggledFlow) {
-                    derivedStateOf {
-                        (wasUseEnglishToggledFlow || Locale.getDefault().language != "en") && !isTiramisuPlus()
-                    }
+            CalculatorExpressiveTheme(window = window) {
+                settings?.let { state ->
+                    SettingsScreen(
+                        state = state,
+                        onBack = ::finish,
+                        onSelectTheme = { config.themeMode = it },
+                        onSelectPalette = { config.colorPalette = it },
+                        onPurchaseThankYou = { launchPurchaseThankYouIntent() },
+                        onChangeLanguage = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                launchChangeAppLanguageIntent()
+                            }
+                        },
+                        onUseEnglish = {
+                            config.useEnglish = it
+                            exitProcess(0)
+                        },
+                        onVibrateOnButtonPress = {
+                            config.vibrateOnButtonPress = it
+                            refreshSettings()
+                        },
+                        onPreventPhoneFromSleeping = {
+                            config.preventPhoneFromSleeping = it
+                            refreshSettings()
+                        },
+                    )
                 }
-                val displayLanguage = remember { Locale.getDefault().displayLanguage }
-                SettingsScreen(
-                    displayLanguage = displayLanguage,
-                    goBack = ::finish,
-                    customizeColors = ::startCustomizationActivity,
-                    customizeWidgetColors = ::setupCustomizeWidgetColors,
-                    preventPhoneFromSleeping = preventPhoneFromSleeping,
-                    onPreventPhoneFromSleeping = preferences::preventPhoneFromSleeping::set,
-                    vibrateOnButtonPressFlow = vibrateOnButtonPressFlow,
-                    onVibrateOnButtonPressFlow = preferences::vibrateOnButtonPress::set,
-                    isUseEnglishEnabled = isUseEnglishEnabled,
-                    isUseEnglishChecked = useEnglishFlow,
-                    onUseEnglishPress = { isChecked ->
-                        preferences.useEnglish = isChecked
-                        exitProcess(0)
-                    },
-                    onSetupLanguagePress = ::launchChangeAppLanguageIntent,
-                    showCheckmarksOnSwitches = showCheckmarksOnSwitches,
-                )
             }
         }
     }
 
-    private fun startCustomizationActivity() {
-        Intent(applicationContext, CustomizationActivity::class.java).apply {
-            putExtra(APP_ICON_IDS, getAppIconIds())
-            putExtra(APP_LAUNCHER_NAME, getAppLauncherName())
-            startActivity(this)
-        }
+    override fun onResume() {
+        super.onResume()
+        refreshSettings()
     }
 
-    private fun setupCustomizeWidgetColors() {
-        Intent(this, WidgetConfigureActivity::class.java).apply {
-            putExtra(IS_CUSTOMIZING_COLORS, true)
-            startActivity(this)
-        }
+    private fun refreshSettings() {
+        val locale = Locale.getDefault()
+        val androidLanguageSettings = isTiramisuPlus()
+        settings = CalculatorSettingsState(
+            showPurchaseThankYou = resources.getBoolean(CommonsR.bool.is_google_play_build) && !hasThankYouUnlock(),
+            language = locale.displayLanguage.takeIf { androidLanguageSettings },
+            useEnglish = config.useEnglish.takeIf {
+                !androidLanguageSettings && (config.wasUseEnglishToggled || locale.language != "en")
+            },
+            vibrateOnButtonPress = config.vibrateOnButtonPress,
+            preventPhoneFromSleeping = config.preventPhoneFromSleeping,
+        )
     }
 }

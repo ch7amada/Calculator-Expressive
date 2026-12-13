@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fossify Calculator</string>
+    <string name="app_name" translatable="false">Calculator Expressive</string>
     <string name="package_name">org.fossify.math</string>
 
     <string name="unit_name_with_symbol_format">%s (%s)</string>

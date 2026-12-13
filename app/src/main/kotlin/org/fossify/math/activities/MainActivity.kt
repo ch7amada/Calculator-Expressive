@@ -14,11 +14,7 @@ import org.fossify.commons.extensions.copyToClipboard
 import org.fossify.commons.extensions.hideKeyboard
 import org.fossify.commons.extensions.launchMoreAppsFromUsIntent
 import org.fossify.commons.extensions.toast
-import org.fossify.commons.helpers.APP_ICON_IDS
-import org.fossify.commons.helpers.LICENSE_AUTOFITTEXTVIEW
-import org.fossify.commons.helpers.LICENSE_EVALEX
 import org.fossify.commons.helpers.ensureBackgroundThread
-import org.fossify.commons.models.FAQItem
 import org.fossify.math.BuildConfig
 import org.fossify.math.R
 import org.fossify.math.compose.CalculatorScreen
@@ -63,7 +59,7 @@ class MainActivity : SimpleActivity(), Calculator {
         val showMoreApps = resources.getBoolean(org.fossify.commons.R.bool.is_google_play_build)
 
         setContent {
-            CalculatorExpressiveTheme {
+            CalculatorExpressiveTheme(window = window) {
                 CalculatorScreen(
                     formula = formulaState,
                     result = resultState,
@@ -170,50 +166,12 @@ class MainActivity : SimpleActivity(), Calculator {
 
     private fun launchSettings() {
         hideKeyboard()
-        startActivity(
-            Intent(applicationContext, SettingsActivity::class.java).apply {
-                putIntegerArrayListExtra(APP_ICON_IDS, getAppIconIDs())
-            },
-        )
+        startActivity(Intent(applicationContext, SettingsActivity::class.java))
     }
 
     private fun launchAbout() {
-        val licenses = LICENSE_AUTOFITTEXTVIEW or LICENSE_EVALEX
-
-        val faqItems = arrayListOf(
-            FAQItem(R.string.faq_1_title, R.string.faq_1_text),
-            FAQItem(
-                title = org.fossify.commons.R.string.faq_1_title_commons,
-                text = org.fossify.commons.R.string.faq_1_text_commons,
-            ),
-            FAQItem(
-                title = org.fossify.commons.R.string.faq_4_title_commons,
-                text = org.fossify.commons.R.string.faq_4_text_commons,
-            ),
-        )
-
-        if (resources.getBoolean(org.fossify.commons.R.bool.is_google_play_build)) {
-            faqItems.add(
-                FAQItem(
-                    title = org.fossify.commons.R.string.faq_2_title_commons,
-                    text = org.fossify.commons.R.string.faq_2_text_commons,
-                ),
-            )
-            faqItems.add(
-                FAQItem(
-                    title = org.fossify.commons.R.string.faq_6_title_commons,
-                    text = org.fossify.commons.R.string.faq_6_text_commons,
-                ),
-            )
-        }
-
-        startAboutActivity(
-            appNameId = R.string.app_name,
-            licenseMask = licenses,
-            versionName = BuildConfig.VERSION_NAME,
-            faqItems = faqItems,
-            showFAQBeforeMail = true,
-        )
+        hideKeyboard()
+        startActivity(Intent(applicationContext, AboutActivity::class.java))
     }
 
     @Suppress("MagicNumber")

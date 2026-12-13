@@ -115,6 +115,7 @@ android {
             listOf(
                 "-opt-in=kotlin.RequiresOptIn",
                 "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+                "-opt-in=androidx.compose.material3.ExperimentalMaterial3ExpressiveApi",
                 "-opt-in=androidx.compose.material.ExperimentalMaterialApi",
                 "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi"
             )
@@ -154,6 +155,7 @@ dependencies {
     implementation(libs.auto.fit.text.view)
     implementation(libs.evalex)
     implementation(libs.bundles.lifecycle)
+    implementation(platform(libs.compose.bom))
     implementation(libs.bundles.compose)
     debugImplementation(libs.bundles.compose.preview)
 

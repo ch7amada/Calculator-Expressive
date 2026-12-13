@@ -50,7 +50,7 @@ class UnitConverterActivity : SimpleActivity() {
         }
 
         setContent {
-            CalculatorExpressiveTheme {
+            CalculatorExpressiveTheme(window = window) {
                 UnitConverterScreen(
                     state = converterState,
                     vibrateOnPress = vibrateOnButtonPressState,
