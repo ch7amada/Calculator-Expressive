@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.fossify.commons.activities.CustomizationActivity
 import org.fossify.commons.compose.extensions.enableEdgeToEdgeSimple
-import org.fossify.commons.compose.theme.AppThemeSurface
 import org.fossify.commons.compose.theme.getAppIconIds
 import org.fossify.commons.compose.theme.getAppLauncherName
 import org.fossify.commons.helpers.APP_ICON_IDS
@@ -19,6 +18,7 @@ import org.fossify.commons.helpers.APP_LAUNCHER_NAME
 import org.fossify.commons.helpers.IS_CUSTOMIZING_COLORS
 import org.fossify.commons.helpers.isTiramisuPlus
 import org.fossify.math.compose.SettingsScreen
+import org.fossify.math.compose.theme.CalculatorExpressiveTheme
 import org.fossify.math.extensions.config
 import org.fossify.math.extensions.launchChangeAppLanguageIntent
 import java.util.Locale
@@ -33,7 +33,7 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdgeSimple()
         setContent {
-            AppThemeSurface {
+            CalculatorExpressiveTheme {
                 val preventPhoneFromSleeping by preferences.preventPhoneFromSleepingFlow
                     .collectAsStateWithLifecycle(preferences.preventPhoneFromSleeping)
                 val vibrateOnButtonPressFlow by preferences.vibrateOnButtonPressFlow

@@ -1,150 +1,76 @@
 package org.fossify.math.activities
 
-import android.content.res.Configuration
 import android.os.Bundle
-import android.view.View
 import android.view.WindowManager
-import androidx.core.content.res.ResourcesCompat
-import androidx.core.view.isVisible
-import org.fossify.commons.extensions.beVisibleIf
-import org.fossify.commons.extensions.getProperTextColor
-import org.fossify.commons.extensions.performHapticFeedback
-import org.fossify.commons.extensions.viewBinding
-import org.fossify.commons.helpers.LOWER_ALPHA_INT
-import org.fossify.commons.helpers.MEDIUM_ALPHA_INT
-import org.fossify.commons.helpers.NavigationIcon
-import org.fossify.math.R
-import org.fossify.math.databinding.ActivityUnitConverterBinding
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import org.fossify.commons.compose.extensions.enableEdgeToEdgeSimple
+import org.fossify.commons.extensions.copyToClipboard
+import org.fossify.math.compose.UnitConverterScreen
+import org.fossify.math.compose.UnitConverterState
+import org.fossify.math.compose.theme.CalculatorExpressiveTheme
 import org.fossify.math.extensions.config
-import org.fossify.math.extensions.updateViewColors
 import org.fossify.math.helpers.CONVERTER_STATE
 import org.fossify.math.helpers.converters.Converter
-import org.fossify.math.helpers.converters.TemperatureConverter
-import org.fossify.math.helpers.getDecimalSeparator
-import org.fossify.math.views.ConverterView
 
-class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListener {
+class UnitConverterActivity : SimpleActivity() {
     companion object {
         const val EXTRA_CONVERTER_ID = "converter_id"
     }
 
-    private val binding by viewBinding(ActivityUnitConverterBinding::inflate)
-    private var vibrateOnButtonPress = true
-    private lateinit var converter: Converter
-
-    private val pillDrawable by lazy {
-        ResourcesCompat.getDrawable(
-            resources, org.fossify.commons.R.drawable.pill_background, theme
-        )?.mutate()
-    }
+    private var vibrateOnButtonPressState by mutableStateOf(true)
+    private lateinit var converterState: UnitConverterState
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(binding.root)
-
-        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            binding.unitConverterToolbar.inflateMenu(R.menu.converter_menu)
-            setupOptionsMenu()
-        }
-
-        setupEdgeToEdge(padBottomSystem = listOf(binding.nestedScrollview))
-        setupMaterialScrollListener(binding.nestedScrollview, binding.unitConverterAppbar)
+        enableEdgeToEdgeSimple()
 
         val converter = Converter.ALL.getOrNull(intent.getIntExtra(EXTRA_CONVERTER_ID, 0))
-
         if (converter == null) {
             finish()
             return
         }
-        this.converter = converter
 
-        binding.viewUnitConverter.btnClear.setVibratingOnClickListener {
-            binding.viewUnitConverter.viewConverter.root.deleteCharacter()
-        }
-        binding.viewUnitConverter.btnClear.setOnLongClickListener {
-            binding.viewUnitConverter.viewConverter.root.clear()
-            true
-        }
-
-        binding.viewUnitConverter.run {
-            arrayOf(
-                btnDecimal, btnPlusMinus, btn0, btn1, btn2, btn3, btn4, btn5, btn6, btn7, btn8, btn9
-            ).forEach {
-                it.setVibratingOnClickListener { view ->
-                    binding.viewUnitConverter.viewConverter.root.numpadClicked(view.id)
-                }
-            }
-        }
-
-        binding.viewUnitConverter.viewConverter.root.setOnUnitChangedListener(this)
-        binding.viewUnitConverter.viewConverter.root.setConverter(converter)
-        binding.unitConverterToolbar.setTitle(converter.nameResId)
+        val storedUnits = config.getLastConverterUnits(converter)
+        converterState = UnitConverterState(
+            converter = converter,
+            initialTopUnit = storedUnits?.topUnit ?: converter.defaultTopUnit,
+            initialBottomUnit = storedUnits?.bottomUnit ?: converter.defaultBottomUnit,
+            onPersistUnits = { top, bottom ->
+                config.putLastConverterUnits(converter, top, bottom)
+            },
+        )
 
         if (savedInstanceState != null) {
-            savedInstanceState.getBundle(CONVERTER_STATE)?.also {
-                binding.viewUnitConverter.viewConverter.root.restoreFromSavedState(it)
-            }
-        } else {
-            val storedState = config.getLastConverterUnits(converter)
-            if (storedState != null) {
-                binding.viewUnitConverter.viewConverter.root.updateUnits(
-                    newTopUnit = storedState.topUnit,
-                    newBottomUnit = storedState.bottomUnit
-                )
+            savedInstanceState.getBundle(CONVERTER_STATE)?.let { saved ->
+                converterState.restoreState(saved)
             }
         }
-    }
 
-    private fun setupOptionsMenu() {
-        binding.unitConverterToolbar.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.itemId) {
-                R.id.swap_units -> binding.viewUnitConverter.viewConverter.root.switch()
-                else -> return@setOnMenuItemClickListener false
+        setContent {
+            CalculatorExpressiveTheme {
+                UnitConverterScreen(
+                    state = converterState,
+                    vibrateOnPress = vibrateOnButtonPressState,
+                    onNavigateBack = ::finish,
+                    onCopyValue = { value ->
+                        if (value.isNotEmpty()) {
+                            copyToClipboard(value)
+                        }
+                    },
+                )
             }
-            return@setOnMenuItemClickListener true
         }
     }
 
     override fun onResume() {
         super.onResume()
-
-        setupTopAppBar(binding.unitConverterAppbar, NavigationIcon.Arrow)
-        binding.viewUnitConverter.viewConverter.root.updateColors()
-        binding.viewUnitConverter.converterHolder.let {
-            updateViewColors(it, getProperTextColor())
-        }
-
         if (config.preventPhoneFromSleeping) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
-
-        setupDecimalButton()
-
-        vibrateOnButtonPress = config.vibrateOnButtonPress
-
-        binding.viewUnitConverter.apply {
-            arrayOf(btnClear, btnDecimal).forEach {
-                it.background = ResourcesCompat.getDrawable(
-                    resources,
-                    org.fossify.commons.R.drawable.pill_background,
-                    theme
-                )
-                it.background?.alpha = MEDIUM_ALPHA_INT
-            }
-
-            arrayOf(btn0, btn1, btn2, btn3, btn4, btn5, btn6, btn7, btn8, btn9).forEach {
-                it.background = ResourcesCompat.getDrawable(
-                    resources,
-                    org.fossify.commons.R.drawable.pill_background,
-                    theme
-                )
-                it.background?.alpha = LOWER_ALPHA_INT
-            }
-
-            if (plusMinusLayout.isVisible) {
-                updatePlusMinusButton()
-            }
-        }
+        vibrateOnButtonPressState = config.vibrateOnButtonPress
     }
 
     override fun onPause() {
@@ -156,47 +82,8 @@ class UnitConverterActivity : SimpleActivity(), ConverterView.OnUnitChangedListe
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBundle(
-            CONVERTER_STATE,
-            binding.viewUnitConverter.viewConverter.root.saveState()
-        )
-    }
-
-    override fun onUnitsChanged(topUnit: Converter.Unit?, bottomUnit: Converter.Unit?) {
-        val isTemperatureConverter = converter.key == TemperatureConverter.key
-        val shouldShowNegativeButton =
-            isTemperatureConverter && when (topUnit?.key) {
-                TemperatureConverter.Unit.Kelvin.key,
-                TemperatureConverter.Unit.Rankine.key -> false
-
-                else -> true
-            }
-
-        binding.viewUnitConverter.plusMinusLayout.beVisibleIf(shouldShowNegativeButton)
-        if (shouldShowNegativeButton) updatePlusMinusButton()
-    }
-
-    private fun checkHaptic(view: View) {
-        if (vibrateOnButtonPress) {
-            view.performHapticFeedback()
-        }
-    }
-
-    private fun View.setVibratingOnClickListener(callback: (view: View) -> Unit) {
-        setOnClickListener {
-            callback(it)
-            checkHaptic(it)
-        }
-    }
-
-    private fun setupDecimalButton() {
-        binding.viewUnitConverter.btnDecimal.text = getDecimalSeparator()
-    }
-
-    private fun updatePlusMinusButton() {
-        with(binding.viewUnitConverter) {
-            btnPlusMinus.background = pillDrawable
-            btnPlusMinus.background?.alpha = MEDIUM_ALPHA_INT
+        if (::converterState.isInitialized) {
+            outState.putBundle(CONVERTER_STATE, converterState.saveState())
         }
     }
 }

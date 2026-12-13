@@ -3,140 +3,118 @@ package org.fossify.math.activities
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
 import android.view.WindowManager
-import androidx.core.content.res.ResourcesCompat
-import me.grantland.widget.AutofitHelper
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import org.fossify.commons.compose.extensions.enableEdgeToEdgeSimple
 import org.fossify.commons.extensions.appLaunched
 import org.fossify.commons.extensions.copyToClipboard
-import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.hideKeyboard
 import org.fossify.commons.extensions.launchMoreAppsFromUsIntent
-import org.fossify.commons.extensions.performHapticFeedback
 import org.fossify.commons.extensions.toast
-import org.fossify.commons.extensions.value
-import org.fossify.commons.extensions.viewBinding
 import org.fossify.commons.helpers.APP_ICON_IDS
 import org.fossify.commons.helpers.LICENSE_AUTOFITTEXTVIEW
 import org.fossify.commons.helpers.LICENSE_EVALEX
-import org.fossify.commons.helpers.LOWER_ALPHA_INT
-import org.fossify.commons.helpers.MEDIUM_ALPHA_INT
+import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.models.FAQItem
 import org.fossify.math.BuildConfig
 import org.fossify.math.R
+import org.fossify.math.compose.CalculatorScreen
+import org.fossify.math.compose.HistoryBottomSheet
+import org.fossify.math.compose.theme.CalculatorExpressiveTheme
 import org.fossify.math.databases.CalculatorDatabase
-import org.fossify.math.databinding.ActivityMainBinding
-import org.fossify.math.dialogs.HistoryDialog
+import org.fossify.math.extensions.calculatorDB
 import org.fossify.math.extensions.config
-import org.fossify.math.extensions.updateViewColors
 import org.fossify.math.helpers.CALCULATOR_STATE
 import org.fossify.math.helpers.Calculator
 import org.fossify.math.helpers.CalculatorImpl
-import org.fossify.math.helpers.DIVIDE
 import org.fossify.math.helpers.HistoryHelper
-import org.fossify.math.helpers.MINUS
-import org.fossify.math.helpers.MULTIPLY
-import org.fossify.math.helpers.PERCENT
-import org.fossify.math.helpers.PLUS
-import org.fossify.math.helpers.POWER
-import org.fossify.math.helpers.ROOT
 import org.fossify.math.helpers.getDecimalSeparator
+import org.fossify.math.models.History
 
 class MainActivity : SimpleActivity(), Calculator {
-    private var storedTextColor = 0
-    private var vibrateOnButtonPress = true
+    private var formulaState by mutableStateOf("")
+    private var resultState by mutableStateOf("0")
+    private var decimalSeparatorState by mutableStateOf(getDecimalSeparator())
+    private var vibrateOnButtonPressState by mutableStateOf(true)
+    private var showHistorySheet by mutableStateOf(false)
+    private var historyItemsState by mutableStateOf<List<History>>(emptyList())
+
     private var saveCalculatorState: String = ""
     private lateinit var calc: CalculatorImpl
 
-    private val binding by viewBinding(ActivityMainBinding::inflate)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(binding.root)
+        enableEdgeToEdgeSimple()
         appLaunched(BuildConfig.APPLICATION_ID)
-        setupOptionsMenu()
-        refreshMenuItems()
-        setupEdgeToEdge(padBottomSystem = listOf(binding.mainNestedScrollview))
-        setupMaterialScrollListener(binding.mainNestedScrollview, binding.mainAppbar!!)
 
         if (savedInstanceState != null) {
-            saveCalculatorState = savedInstanceState.getCharSequence(CALCULATOR_STATE) as String
+            saveCalculatorState = savedInstanceState.getString(CALCULATOR_STATE).orEmpty()
         }
 
         calc = CalculatorImpl(
             calculator = this,
             context = applicationContext,
-            calculatorState = saveCalculatorState
+            calculatorState = saveCalculatorState,
         )
-        binding.btnPlus?.setOnClickOperation(PLUS)
-        binding.btnMinus?.setOnClickOperation(MINUS)
-        binding.btnMultiply?.setOnClickOperation(MULTIPLY)
-        binding.btnDivide?.setOnClickOperation(DIVIDE)
-        binding.btnPercent?.setOnClickOperation(PERCENT)
-        binding.btnPower?.setOnClickOperation(POWER)
-        binding.btnRoot?.setOnClickOperation(ROOT)
-        binding.btnMinus?.setOnLongClickListener { calc.turnToNegative() }
-        binding.btnClear?.setVibratingOnClickListener { calc.handleClear() }
-        binding.btnClear?.setOnLongClickListener {
-            calc.handleReset()
-            true
-        }
 
-        getButtonIds().forEach {
-            it?.setVibratingOnClickListener { view ->
-                calc.numpadClicked(view.id)
+        val showMoreApps = resources.getBoolean(org.fossify.commons.R.bool.is_google_play_build)
+
+        setContent {
+            CalculatorExpressiveTheme {
+                CalculatorScreen(
+                    formula = formulaState,
+                    result = resultState,
+                    decimalSeparator = decimalSeparatorState,
+                    vibrateOnPress = vibrateOnButtonPressState,
+                    showMoreApps = showMoreApps,
+                    onDigitClick = { digit -> calc.numpadClicked(digitToViewId(digit)) },
+                    onDecimalClick = { calc.numpadClicked(R.id.btn_decimal) },
+                    onOperationClick = { op -> calc.handleOperation(op) },
+                    onNegateClick = { calc.turnToNegative() },
+                    onClearClick = { calc.handleClear() },
+                    onResetClick = { calc.handleReset() },
+                    onEqualsClick = { calc.handleEquals() },
+                    onCopyFormula = { copyValueToClipboard(formulaState) },
+                    onCopyResult = { copyValueToClipboard(resultState) },
+                    onOpenHistory = ::openHistorySheet,
+                    onOpenUnitConverter = ::launchUnitConverter,
+                    onOpenSettings = ::launchSettings,
+                    onOpenAbout = ::launchAbout,
+                    onOpenMoreApps = ::launchMoreAppsFromUsIntent,
+                )
+
+                if (showHistorySheet) {
+                    HistoryBottomSheet(
+                        items = historyItemsState,
+                        onDismiss = { showHistorySheet = false },
+                        onSelectResult = { selected ->
+                            calc.addNumberToFormula(selected)
+                            showHistorySheet = false
+                        },
+                        onCopyResult = { value -> copyValueToClipboard(value) },
+                        onClearHistory = ::clearHistory,
+                    )
+                }
             }
         }
 
-        binding.btnEquals?.setVibratingOnClickListener { calc.handleEquals() }
-        binding.formula?.setOnLongClickListener { copyToClipboard(false) }
-        binding.result?.setOnLongClickListener { copyToClipboard(true) }
-        AutofitHelper.create(binding.result)
-        AutofitHelper.create(binding.formula)
-        storeStateVariables()
-        binding.calculatorHolder?.let { updateViewColors(it, getProperTextColor()) }
-        setupDecimalButton()
         checkAppOnSDCard()
     }
 
     override fun onResume() {
         super.onResume()
-        setupTopAppBar(binding.mainAppbar!!)
-        setupMaterialScrollListener(binding.mainNestedScrollview, binding.mainAppbar)
-        if (storedTextColor != config.textColor) {
-            binding.calculatorHolder?.let { updateViewColors(it, getProperTextColor()) }
-        }
-
         if (config.preventPhoneFromSleeping) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
-
-        setupDecimalButton()
-        vibrateOnButtonPress = config.vibrateOnButtonPress
-
-        binding.apply {
-            arrayOf(
-                btnPercent, btnPower, btnRoot, btnClear, btnReset, btnDivide, btnMultiply, btnPlus,
-                btnMinus, btnEquals, btnDecimal
-            ).forEach {
-                it?.background = ResourcesCompat.getDrawable(
-                    resources, org.fossify.commons.R.drawable.pill_background, theme
-                )
-                it?.background?.alpha = MEDIUM_ALPHA_INT
-            }
-
-            arrayOf(btn0, btn1, btn2, btn3, btn4, btn5, btn6, btn7, btn8, btn9).forEach {
-                it?.background = ResourcesCompat.getDrawable(
-                    resources, org.fossify.commons.R.drawable.pill_background, theme
-                )
-                it?.background?.alpha = LOWER_ALPHA_INT
-            }
-        }
+        decimalSeparatorState = getDecimalSeparator()
+        vibrateOnButtonPressState = config.vibrateOnButtonPress
     }
 
     override fun onPause() {
         super.onPause()
-        storeStateVariables()
         if (config.preventPhoneFromSleeping) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
@@ -149,51 +127,39 @@ class MainActivity : SimpleActivity(), Calculator {
         }
     }
 
-    override fun onSaveInstanceState(bundle: Bundle) {
-        super.onSaveInstanceState(bundle)
-        bundle.putString(CALCULATOR_STATE, calc.getCalculatorStateJson().toString())
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(CALCULATOR_STATE, calc.getCalculatorStateJson().toString())
     }
 
-    private fun setupOptionsMenu() {
-        binding.mainToolbar.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.itemId) {
-                R.id.history -> showHistory()
-                R.id.more_apps_from_us -> launchMoreAppsFromUsIntent()
-                R.id.unit_converter -> launchUnitConverter()
-                R.id.settings -> launchSettings()
-                R.id.about -> launchAbout()
-                else -> return@setOnMenuItemClickListener false
+    override fun showNewResult(value: String, context: Context) {
+        resultState = value
+    }
+
+    override fun showNewFormula(value: String, context: Context) {
+        formulaState = value
+    }
+
+    private fun openHistorySheet() {
+        HistoryHelper(this).getHistory { items ->
+            historyItemsState = items
+            showHistorySheet = true
+        }
+    }
+
+    private fun clearHistory() {
+        ensureBackgroundThread {
+            applicationContext.calculatorDB.deleteHistory()
+            runOnUiThread {
+                historyItemsState = emptyList()
+                toast(R.string.history_cleared)
             }
-            return@setOnMenuItemClickListener true
         }
     }
 
-    private fun refreshMenuItems() {
-        binding.mainToolbar.menu.apply {
-            findItem(R.id.more_apps_from_us).isVisible =
-                resources.getBoolean(org.fossify.commons.R.bool.is_google_play_build)
-        }
-    }
-
-    private fun storeStateVariables() {
-        config.apply {
-            storedTextColor = textColor
-        }
-    }
-
-    private fun checkHaptic(view: View) {
-        if (vibrateOnButtonPress) {
-            view.performHapticFeedback()
-        }
-    }
-
-    private fun showHistory() {
-        HistoryHelper(this).getHistory {
-            if (it.isEmpty()) {
-                toast(R.string.history_empty)
-            } else {
-                HistoryDialog(this, it, calc)
-            }
+    private fun copyValueToClipboard(value: String) {
+        if (value.isNotEmpty()) {
+            copyToClipboard(value)
         }
     }
 
@@ -207,7 +173,7 @@ class MainActivity : SimpleActivity(), Calculator {
         startActivity(
             Intent(applicationContext, SettingsActivity::class.java).apply {
                 putIntegerArrayListExtra(APP_ICON_IDS, getAppIconIDs())
-            }
+            },
         )
     }
 
@@ -218,26 +184,26 @@ class MainActivity : SimpleActivity(), Calculator {
             FAQItem(R.string.faq_1_title, R.string.faq_1_text),
             FAQItem(
                 title = org.fossify.commons.R.string.faq_1_title_commons,
-                text = org.fossify.commons.R.string.faq_1_text_commons
+                text = org.fossify.commons.R.string.faq_1_text_commons,
             ),
             FAQItem(
                 title = org.fossify.commons.R.string.faq_4_title_commons,
-                text = org.fossify.commons.R.string.faq_4_text_commons
-            )
+                text = org.fossify.commons.R.string.faq_4_text_commons,
+            ),
         )
 
         if (resources.getBoolean(org.fossify.commons.R.bool.is_google_play_build)) {
             faqItems.add(
                 FAQItem(
                     title = org.fossify.commons.R.string.faq_2_title_commons,
-                    text = org.fossify.commons.R.string.faq_2_text_commons
-                )
+                    text = org.fossify.commons.R.string.faq_2_text_commons,
+                ),
             )
             faqItems.add(
                 FAQItem(
                     title = org.fossify.commons.R.string.faq_6_title_commons,
-                    text = org.fossify.commons.R.string.faq_6_text_commons
-                )
+                    text = org.fossify.commons.R.string.faq_6_text_commons,
+                ),
             )
         }
 
@@ -246,50 +212,21 @@ class MainActivity : SimpleActivity(), Calculator {
             licenseMask = licenses,
             versionName = BuildConfig.VERSION_NAME,
             faqItems = faqItems,
-            showFAQBeforeMail = true
+            showFAQBeforeMail = true,
         )
     }
 
-    private fun getButtonIds() = binding.run {
-        arrayOf(btnDecimal, btn0, btn1, btn2, btn3, btn4, btn5, btn6, btn7, btn8, btn9)
-    }
-
-    private fun copyToClipboard(copyResult: Boolean): Boolean {
-        var value = binding.formula?.value
-        if (copyResult) {
-            value = binding.result?.value
-        }
-
-        return if (value.isNullOrEmpty()) {
-            false
-        } else {
-            copyToClipboard(value)
-            true
-        }
-    }
-
-    override fun showNewResult(value: String, context: Context) {
-        binding.result?.text = value
-    }
-
-    override fun showNewFormula(value: String, context: Context) {
-        binding.formula?.text = value
-    }
-
-    private fun setupDecimalButton() {
-        binding.btnDecimal?.text = getDecimalSeparator()
-    }
-
-    private fun View.setVibratingOnClickListener(callback: (view: View) -> Unit) {
-        setOnClickListener {
-            callback(it)
-            checkHaptic(it)
-        }
-    }
-
-    private fun View.setOnClickOperation(operation: String) {
-        setVibratingOnClickListener {
-            calc.handleOperation(operation)
-        }
+    @Suppress("MagicNumber")
+    private fun digitToViewId(digit: Int): Int = when (digit) {
+        0 -> R.id.btn_0
+        1 -> R.id.btn_1
+        2 -> R.id.btn_2
+        3 -> R.id.btn_3
+        4 -> R.id.btn_4
+        5 -> R.id.btn_5
+        6 -> R.id.btn_6
+        7 -> R.id.btn_7
+        8 -> R.id.btn_8
+        else -> R.id.btn_9
     }
 }
