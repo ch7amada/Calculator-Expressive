@@ -1,0 +1,3 @@
+First Calculator Expressive release with Jetpack Compose and Material 3 Expressive redesign across the calculator, unit converter, calculation history, settings, and About screens.
+Switches to the independent io.github.ch7amada.calculatorexpressive package ID so it can be installed alongside Fossify Calculator.
+Adds expressive light/dark themes, curated color palettes, dynamic system colors, and updated launcher iconography.
